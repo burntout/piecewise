@@ -1,0 +1,56 @@
+cabal-version:      2.4
+name:               piecewise
+version:            0.1.0.0
+synopsis:           Toy functional music synthesis and composition tool
+build-type:         Simple
+extra-doc-files:    README.md
+
+common shared
+    default-language: Haskell2010
+    build-depends:    base >=4.14 && <5
+
+library
+    import:           shared
+    hs-source-dirs:   src
+    exposed-modules:
+        Piecewise
+        Piecewise.Durations
+        Piecewise.Envelopes
+        Piecewise.Music
+        Piecewise.Notes
+        Piecewise.Pitches
+        Piecewise.Render
+        Piecewise.VoiceWaves
+        Piecewise.Voices
+    -- The noise voices use a fixed seed, so another version of random could
+    -- change how they sound.
+    build-depends:
+        random     ^>=1.2,
+        bytestring >=0.10 && <0.13,
+        vector     >=0.12 && <0.14
+
+common tune
+    import:           shared
+    hs-source-dirs:   tunes
+    build-depends:    piecewise
+
+executable tune1
+    import:           tune
+    main-is:          Tune1.hs
+
+executable tune2
+    import:           tune
+    main-is:          Tune2.hs
+    build-depends:    process
+
+executable patterns
+    import:           tune
+    main-is:          Patterns.hs
+    build-depends:    process
+
+test-suite music
+    import:           shared
+    type:             exitcode-stdio-1.0
+    hs-source-dirs:   test
+    main-is:          Main.hs
+    build-depends:    piecewise, vector

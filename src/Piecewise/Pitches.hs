@@ -1,4 +1,4 @@
-module Pitches where
+module Piecewise.Pitches where
 
 type Pitch = Double
 

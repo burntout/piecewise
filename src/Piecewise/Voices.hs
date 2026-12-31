@@ -1,5 +1,5 @@
-module Voices where
-import VoiceWaves
+module Piecewise.Voices where
+import Piecewise.VoiceWaves
 
 data Voice = Voice { voiceName :: String, waveGen :: VoiceWave }
 instance Show Voice where
