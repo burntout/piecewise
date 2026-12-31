@@ -1,9 +1,6 @@
-module VoiceWaves where
-import Data.Int
-import Data.WAVE
-import System.Process
+module Piecewise.VoiceWaves where
 import System.Random
-import Pitches
+import Piecewise.Pitches
 
 
 -- type Effect = WaveCycle -> WaveCycle

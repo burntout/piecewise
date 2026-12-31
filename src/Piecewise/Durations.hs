@@ -1,4 +1,4 @@
-module Durations where
+module Piecewise.Durations where
 
 type Duration = Double
 

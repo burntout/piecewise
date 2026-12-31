@@ -1,10 +1,10 @@
-module Envelopes where
+module Piecewise.Envelopes where
 
 -- An envelope is just a list of doubles to scale the volume with
 
 data Envelope = Envelope { name :: String, envl :: [Double] }
 instance Show Envelope where
-    show (Envelope name envl)  = show envl
+    show (Envelope name envl)  = show name   -- envl can be infinite
 instance (Eq) Envelope where
     (==) (Envelope n0 e0) (Envelope n1 e1) = n0 == n1
 
