@@ -4,24 +4,34 @@ import Piecewise.Envelopes
 import qualified Piecewise.Pitches as P
 import Piecewise.Voices
 
--- | A note starts as a bare pitch, and the rest is filled in while composing.
--- All four fields must be set before it can be rendered.
-data Note = Note { pitch :: Maybe P.Pitch, voice :: Maybe Voice, duration :: Maybe Double, envelope :: Maybe Envelope } deriving (Show, Eq)
+-- | A note whose voice, duration and envelope have the types @v@, @d@ and @e@.
+-- Each of these is 'Unset' until it is given a value, so the type records what
+-- is still missing.
+data NoteOf v d e = Note { pitch :: P.Pitch, voice :: v, duration :: d, envelope :: e } deriving (Show, Eq)
 
-note :: P.Pitch -> Note
-note p = Note { pitch = Just p, voice = Nothing, duration = Nothing, envelope = Nothing }
+-- | A complete note. Only complete notes can be rendered, so leaving out a
+-- voice, duration or envelope is a type error that mentions 'Unset'.
+type Note = NoteOf Voice Double Envelope
 
-rest :: Note
+data Unset = Unset deriving (Show, Eq)
+
+note :: P.Pitch -> NoteOf Unset Unset Unset
+note p = Note { pitch = p, voice = Unset, duration = Unset, envelope = Unset }
+
+rest :: NoteOf Voice Unset Unset
 rest = setVoice silence (note 1)
 
-noteTranspose :: Double -> Note -> Note
-noteTranspose i n = n { pitch = P.transpose i <$> pitch n }
+noteTranspose :: Double -> NoteOf v d e -> NoteOf v d e
+noteTranspose i n = n { pitch = P.transpose i (pitch n) }
 
-setVoice :: Voice -> Note -> Note
-setVoice v n = n { voice = Just v }
+-- The setters below change the type of the field they set. Setting a field
+-- that already has a value replaces it.
 
-setDuration :: Double -> Note -> Note
-setDuration d n = n { duration = Just d }
+setVoice :: Voice -> NoteOf v d e -> NoteOf Voice d e
+setVoice v n = n { voice = v }
 
-setEnvelope :: Envelope -> Note -> Note
-setEnvelope e n = n { envelope = Just e }
+setDuration :: Double -> NoteOf v d e -> NoteOf v Double e
+setDuration d n = n { duration = d }
+
+setEnvelope :: Envelope -> NoteOf v d e -> NoteOf v d Envelope
+setEnvelope e n = n { envelope = e }

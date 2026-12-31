@@ -19,22 +19,22 @@ c = n 100 6
 
 checks :: [(String, Bool)]
 checks =
-    [ ("sequence",                musicToDoubles (a :+: b) == Just [1, 2, 10, 10, 10])
-    , ("shorter layer loops",     musicToDoubles (a :=: b) == Just [11, 12, 11])
+    [ ("sequence",                musicToDoubles (a :+: b) == [1, 2, 10, 10, 10])
+    , ("shorter layer loops",     musicToDoubles (a :=: b) == [11, 12, 11])
     , ("layering is commutative", musicToDoubles (a :=: b) == musicToDoubles (b :=: a))
     , ("layering is associative", musicToDoubles ((a :=: b) :=: c) == musicToDoubles (a :=: (b :=: c)))
-    , ("all layers loop to the longest", musicToDoubles ((a :=: b) :=: c) == Just [111, 112, 111, 112, 111, 112])
+    , ("all layers loop to the longest", musicToDoubles ((a :=: b) :=: c) == [111, 112, 111, 112, 111, 112])
     , ("operator precedence",     (a :+: b :=: c :+: a) == ((a :+: b) :=: (c :+: a)))
-    , ("stack normalizes",        musicToDoubles (stack [a, n 2 2]) == Just [0.375, 0.5])
-    , ("flange",                  musicToDoubles (hardFlange 1 a) == Just [1/6, 0.5])
-    , ("fade in",                 musicToDoubles (fadeIn 2 (n 4 4)) == Just [0, 2, 4, 4])
-    , ("backwards",               musicToDoubles (backwards a :+: a) == Just [2, 1, 1, 2])
+    , ("stack normalizes",        musicToDoubles (stack [a, n 2 2]) == [0.375, 0.5])
+    , ("flange",                  musicToDoubles (hardFlange 1 a) == [1/6, 0.5])
+    , ("fade in",                 musicToDoubles (fadeIn 2 (n 4 4)) == [0, 2, 4, 4])
+    , ("backwards",               musicToDoubles (backwards a :+: a) == [2, 1, 1, 2])
     , ("transpose reaches every layer and effect",
-        musicToDoubles (noteTranspose 12 <$> backwards (a :=: b)) == Just [22, 24, 22])
+        musicToDoubles (noteTranspose 12 <$> backwards (a :=: b)) == [22, 24, 22])
     , ("applicative order matches lists",
         (line [(+ 1), (* 2)] <*> line [10, 20]) == chain [line [11, 21], line [20, 40 :: Int]])
     , ("cycling",                 cycling [(+ 1), (* 2)] (line [10, 20, 30]) == line [11, 40, 31 :: Int])
-    , ("incomplete note",         musicToDoubles (a :+: Prim (note 1)) == Nothing)
+    , ("setters replace",         duration (setDuration 2 $ setDuration 1 $ note 1) == 2)
     ]
 
 main :: IO ()
