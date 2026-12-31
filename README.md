@@ -1,52 +1,10 @@
-# Toy functional music synthesis and composition tool
+# Piecewise
 
-## Running
+A toy functional music synthesis and composition tool, written in Haskell.
 
-Needs GHC and `cabal`. Each program writes `out.wav` to the current directory;
-`tune2` and `patterns` then play it with `aplay`.
-
-    cabal update
-    cabal run tune1
-    cabal run tune2
-    cabal run patterns          # or: cabal run patterns -- stab
-    cabal test
-
-## Playing live
-
-Load a tune in GHCi and play it while you change it. This needs `aplay`.
-
-    cabal repl tune2
-
-```haskell
-live 1 tune                          -- loop it in slot 1
-live 1 (noteTranspose 5 <$> tune)    -- replace it at a bar line
-live 2 p1                            -- layer a second part
-stop 2                               -- drop that part at a bar line
-hush                                 -- stop everything now
-```
-
-To change the tune file, save it, then type `:reload` and `live 1 tune`. The
-music carries on throughout, including when the file has a mistake in it.
-
-- A change is heard at the first bar line that is more than about a second away,
-  because that much sound is already queued.
-- All loops share one clock, so a replacement carries on from the same place in
-  the passage instead of starting again. Use `hush` first to hear it from the
-  start.
-- A loop that is not a whole number of bars drifts against the bar lines.
-- Changes to the library in `src/` need GHCi to be restarted.
-
-## Layout
-
-- `src/` is the library. `Piecewise` re-exports what a tune needs, except pitch
-  and duration names, which are imported qualified.
-- `tunes/` has one program per tune.
-- `test/` checks the `Music` type and its rendering.
-
-## Writing music
-
-A tune is a `Music Note`: a tree of notes joined by `:+:` (in sequence) and
-`:=:` (together, with shorter parts looping to fit the longest).
+A tune is a Haskell value. Every sound is computed from mathematical functions,
+with no samples or audio libraries, and the result is written to a WAV file or
+played live from GHCi.
 
 ```haskell
 import Piecewise
@@ -56,20 +14,61 @@ import qualified Piecewise.Pitches as P
 bass  = setVoice saw3Wave . setDuration D.n4 . setEnvelope bwap1Env . note <$> line [P.a1, P.e1]
 drums = setVoice distSn . setDuration D.n8 . setEnvelope constEnv2 . note <$> line [P.a4, P.a2]
 
-verse = stack [times 4 bass, drums]           -- layer, then normalize the volume
-tune  = verse :+: hardFlange 1000 verse
+verse  = stack [times 4 bass, drums]          -- together; drums loop to fit
+tune   = verse :+: hardFlange 1000 verse      -- one after the other
 higher = noteTranspose 5 <$> tune             -- transposes every layer
 
 main = writeMusic "out.wav" higher
 ```
 
-- `line` makes a sequence from a list of notes; `chain` and `stack` join passages.
-- `cycling fs m` applies each function in turn to successive notes, which is how
-  rhythms, voices and envelopes are laid over a melody.
-- A note starts as a bare pitch, `note P.a1`. It needs a voice, a duration and an
-  envelope before it can be rendered, and leaving one out is a type error that
-  mentions `Unset`.
-- Envelopes are in seconds, and one that is too long for its note is shortened to
-  fit. On a longer note the rest is silent, unless you use `sustained bwap1Env`,
-  which holds until the note ends.
-- `line fs <*> m` plays the whole of `m` once for each function in `fs`.
+## Documentation
+
+- [Tutorial](docs/tutorial.md): write a tune from nothing, one part at a time.
+- [Reference](docs/reference.md): every operator, voice, envelope, duration and
+  effect, and how to add your own.
+- [Playing live](docs/live.md): change a tune in GHCi while it plays.
+
+## Getting started
+
+You need GHC 8.10 or later and `cabal`. It has been tested only with GHC 9.4.7
+on Linux. Playing sound directly also needs `aplay`, from the `alsa-utils`
+package; without it you can still write WAV files.
+
+    cabal update
+    cabal run tune1
+
+This writes `out.wav` to the current directory. The other programs are:
+
+| Command | What it does |
+|---|---|
+| `cabal run tune2` | writes `out.wav`, then plays it with `aplay` |
+| `cabal run patterns` | the same, for the earliest sketches |
+| `cabal run patterns -- stab` | a sketch by name; an unknown name lists them all |
+| `cabal repl tune2` | opens GHCi, ready to [play live](docs/live.md) |
+| `cabal test` | checks the `Music` type and its rendering |
+
+### If `cabal update` fails
+
+`cabal` 3.8.1, the version in Ubuntu 24.04, has been seen to stop with
+`root.json does not have enough signatures`. On Debian and Ubuntu you can avoid
+Hackage by using the packaged libraries:
+
+    sudo apt install ghc cabal-install libghc-random-dev libghc-vector-dev
+    mkdir -p ~/.cabal-local/packages
+    cat > ~/.cabal-local/config <<END
+    repository local
+      url: file+noindex://$HOME/.cabal-local/packages
+    END
+    export CABAL_CONFIG=~/.cabal-local/config
+    cabal run --offline tune1
+
+`CABAL_CONFIG` applies to the current shell only. Add `--offline` to the other
+commands too.
+
+## Layout
+
+- `src/` is the library. `Piecewise` re-exports what a tune needs, except pitch
+  and duration names, which are imported qualified.
+- `tunes/` has one program per tune.
+- `test/` has the checks run by `cabal test`.
+- `cbits/` holds the few lines of C that let live playing survive `:reload`.
