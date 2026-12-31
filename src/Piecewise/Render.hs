@@ -9,7 +9,11 @@ import Piecewise.VoiceWaves
 import Piecewise.Voices
 
 noteToDoubles :: Note -> [Double]
-noteToDoubles n = applyEnvelope (envl $ envelope n) (waveGen (voice n) (pitch n) (duration n))
+noteToDoubles n = zipWith (*) wave $ map (volume . seconds) [0 ..]
+    where
+        wave = waveGen (voice n) (pitch n) (duration n)
+        volume = volumeAt (envelope n) (duration n)
+        seconds i = fromIntegral (i :: Int) / fromIntegral sampleRate
 
 musicToDoubles :: Music Note -> [Double]
 musicToDoubles (Prim n)    = noteToDoubles n
