@@ -41,4 +41,10 @@ main = writeMusic "out.wav" higher
 - `line` makes a sequence from a list of notes; `chain` and `stack` join passages.
 - `cycling fs m` applies each function in turn to successive notes, which is how
   rhythms, voices and envelopes are laid over a melody.
+- A note starts as a bare pitch, `note P.a1`. It needs a voice, a duration and an
+  envelope before it can be rendered, and leaving one out is a type error that
+  mentions `Unset`.
+- Envelopes are in seconds, and one that is too long for its note is shortened to
+  fit. On a longer note the rest is silent, unless you use `sustained bwap1Env`,
+  which holds until the note ends.
 - `line fs <*> m` plays the whole of `m` once for each function in `fs`.

@@ -1,10 +1,16 @@
 module Piecewise.VoiceWaves where
+import Control.Monad (forM_)
+import qualified Data.Vector as B
+import qualified Data.Vector.Unboxed as V
+import qualified Data.Vector.Unboxed.Mutable as M
 import System.Random
 import Piecewise.Pitches
 
 
 -- type Effect = WaveCycle -> WaveCycle
-type VoiceWave = Double -> Double -> [Double]
+type Samples = V.Vector Double
+-- Pitch and duration to samples
+type VoiceWave = Double -> Double -> Samples
 
 sampleRate = 44100::Int
 bitrate = 32::Int
@@ -18,9 +24,10 @@ sampleCount d = round (d * fromIntegral sampleRate)
 -- every sample, so a cycle need not be a whole number of samples and the pitch
 -- is exact.
 genWaveForm :: [Double -> Double] -> VoiceWave
-genWaveForm fs p d = map sample [0 .. sampleCount d - 1]
+genWaveForm fs p d = V.generate (sampleCount d) sample
     where
-        sample i = (fs !! (cycleNo `mod` length fs)) (2 * pi * (t - fromIntegral cycleNo))
+        cycles = B.fromList fs
+        sample i = (cycles B.! (cycleNo `mod` B.length cycles)) (2 * pi * (t - fromIntegral cycleNo))
             where
                 t = fromIntegral i * p / fromIntegral sampleRate
                 cycleNo = floor t :: Int
@@ -78,15 +85,17 @@ genSaw3Wave = genWaveForm saws
 -- Some attempts to generate bursts of white noise.
 --
 
-whiteNoise :: Int -> [Double]
-whiteNoise n = take n $ randomRs (-0.5, 0.5) $ mkStdGen 42
+whiteNoise :: Int -> Samples
+whiteNoise n = V.fromListN n $ randomRs (-0.5, 0.5) $ mkStdGen 42
 
 -- Play a burst of noise over and over, passing it through a filter between
 -- repeats. The period is in samples and need not be whole: repeats are cut to
 -- the whole number of samples either side of it, so that they average out to it.
-genLoopedNoise :: ([Double] -> [Double]) -> Double -> Double -> [Double]
-genLoopedNoise next period d = take (sampleCount d) $ concat $ zipWith take lengths repeats
+genLoopedNoise :: (Samples -> Samples) -> Double -> Double -> Samples
+genLoopedNoise next period d = V.take n $ V.concat $ takeWhile (not . V.null) $ zipWith3 cut starts lengths repeats
     where
+        n = sampleCount d
+        cut start len xs = if start < n then V.take len xs else V.empty
         repeats = iterate next $ whiteNoise (ceiling period)
         starts = map (\k -> ceiling (k * period)) [0 ..]
         lengths = zipWith (-) (tail starts) starts
@@ -104,13 +113,13 @@ genWhiteNoise d = whiteNoise (sampleCount d)
 -- http://crypto.stanford.edu/~blynn/sound/karplusstrong.html
 -- Averaging neighbouring samples delays each repeat by half a sample, so the
 -- loop is made shorter by that much to keep it in tune.
-ks xs = map (* 0.5) $ zipWith (+) xs (0:xs)
+ks xs = V.map (* 0.5) $ V.zipWith (+) xs (V.cons 0 xs)
 genPluckWave :: VoiceWave
 genPluckWave p = genLoopedNoise ks (period p - 0.5)
 
 
 -- Attempt to generate a tuned snare drum using a Karplus Strong technique
-ksd xs = map (* 0.5) $ zipWith f xs (0:xs)
+ksd xs = V.map (* 0.5) $ V.zipWith f xs (V.cons 0 xs)
     where 
         f x y 
              | x >= y    = (x + y)
@@ -121,18 +130,21 @@ ksd xs = map (* 0.5) $ zipWith f xs (0:xs)
 genSn :: VoiceWave
 genSn p = genLoopedNoise ksd (period p - 1)
 
--- Normalize volumes
--- normalize :: Effect 
-normalize xs = map (*scale) xs
-   where
-        scale = 0.5 / (maximum xs)
+-- Normalize volumes. Silence is left alone, since no scale can bring it to 0.5
+normalize :: Samples -> Samples
+normalize xs
+    | V.null xs || peak <= 0 = xs
+    | otherwise              = V.map (* (0.5 / peak)) xs
+    where
+        peak = V.maximum xs
 
 -- Simple Diode Distortion Filter
-diodeFilter d xs = normalize $ diodeFilter' d xs
-diodeFilter' _ [] = []
-diodeFilter' d (w:ws)
-    | (abs w) < d  = w:(diodeFilter' d ws)
-    | otherwise    = ((signum  w) * d) : (diodeFilter' d ws)
+diodeFilter :: Double -> Samples -> Samples
+diodeFilter d = normalize . V.map clip
+    where
+        clip w
+            | abs w < d = w
+            | otherwise = signum w * d
 
 
 -- Apply some distortion effects to waves
@@ -140,15 +152,23 @@ genDistSaw :: VoiceWave
 genDistSaw p d  = diodeFilter 0.3 $ genSaw2Wave p d
 genDistOrgan :: VoiceWave
 genDistOrgan p d  = diodeFilter 0.20 $ genOrganWave p d
+genDistSn :: VoiceWave
 genDistSn p d = diodeFilter 0.20 $ genSn p d
 
--- Mixing waves ? 
-mix wave1 wave2 
-    | (length wave1) >= (length wave2) = zipWith (+) wave1 $ concat $ repeat wave2
-    | otherwise                        = mix wave2 wave1
+-- Add waves together, looping each one to the length of the longest. Mixing
+-- them all at once, rather than in pairs, means the result does not depend on
+-- how they are grouped.
+mix :: [Samples] -> Samples
+mix waves = V.create $ do
+    out <- M.replicate (maximum $ 0 : map V.length waves) 0
+    forM_ (filter (not . V.null) waves) $ \w ->
+        forM_ [0 .. M.length out - 1] $ \i ->
+            M.unsafeModify out (+ V.unsafeIndex w (i `rem` V.length w)) i
+    return out
 
 -- Generate Chords (it's like the dual of building arpeggios ? )
-chord wave ps d = foldr mix [0] $ map (\p -> wave p d) ps 
+chord :: VoiceWave -> [Pitch] -> Double -> Samples
+chord wave ps d = mix [wave p d | p <- ps]
 
 -- generate some minor chord stab VoiceWaves
 genMinorSquare :: VoiceWave
