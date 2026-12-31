@@ -16,17 +16,21 @@ library
         Piecewise
         Piecewise.Durations
         Piecewise.Envelopes
+        Piecewise.Live
         Piecewise.Music
         Piecewise.Notes
         Piecewise.Pitches
         Piecewise.Render
         Piecewise.VoiceWaves
         Piecewise.Voices
+    c-sources:        cbits/store.c
     -- The noise voices use a fixed seed, so another version of random could
     -- change how they sound.
     build-depends:
         random     ^>=1.2,
         bytestring >=0.10 && <0.13,
+        containers >=0.6 && <0.8,
+        process    >=1.6 && <1.7,
         vector     >=0.12 && <0.14
 
 common tune
