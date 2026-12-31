@@ -42,6 +42,10 @@ toInt32 x
     | x >= 0    = truncate $ min 1 x * fromIntegral (maxBound :: Int32)
     | otherwise = truncate $ negate (max (-1) x) * fromIntegral (minBound :: Int32)
 
+-- | Samples as 32 bit integers, with no header
+pcm :: Samples -> BB.Builder
+pcm = V.foldr (\x rest' -> BB.int32LE (toInt32 x) <> rest') mempty
+
 -- | A mono WAV file: a 44 byte header, then the samples as 32 bit integers.
 wavFile :: Samples -> BB.Builder
 wavFile xs = mconcat
@@ -54,7 +58,7 @@ wavFile xs = mconcat
     , word16 frameSize
     , word16 bitrate
     , BB.string7 "data", word32 dataSize
-    , V.foldr (\x rest' -> BB.int32LE (toInt32 x) <> rest') mempty xs
+    , pcm xs
     ]
     where
         frameSize = bitrate `div` 8

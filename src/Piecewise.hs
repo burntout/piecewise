@@ -6,6 +6,7 @@
 -- > import qualified Piecewise.Pitches as P
 module Piecewise
     ( module Piecewise.Envelopes
+    , live, stop, hush
     , module Piecewise.Music
     , module Piecewise.Notes
     , module Piecewise.Render
@@ -13,6 +14,7 @@ module Piecewise
     ) where
 
 import Piecewise.Envelopes
+import Piecewise.Live (hush, live, stop)
 import Piecewise.Music
 import Piecewise.Notes
 import Piecewise.Render

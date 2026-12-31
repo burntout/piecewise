@@ -3,6 +3,7 @@ module Main where
 import Control.Monad (unless)
 import qualified Data.Vector.Unboxed as V
 import Piecewise
+import Piecewise.Live (barLength, mixBar)
 import Piecewise.VoiceWaves
 import System.Exit
 
@@ -61,6 +62,10 @@ checks =
     , ("envelope loses its hold first", map (volumeAt hump 2) [0, 0.5, 1, 1.5, 2] == [0, 0.25, 0.5, 0.25, 0])
     , ("envelope ramps shrink to fit", map (volumeAt hump 1) [0, 0.25, 0.5, 0.75, 1] == [0, 0.25, 0.5, 0.25, 0])
     , ("sustained envelope fills the note", map (volumeAt (sustained hump) 9) [0.5, 7.9, 8.5, 9] == [0.25, 0.5, 0.25, 0])
+    , ("live loops follow the clock", V.toList (V.take 4 (mixBar 4 [V.fromList [0.1, 0.2, 0.3]])) == [0.2, 0.3, 0.1, 0.2])
+    , ("live slots are layered",  V.head (mixBar 0 [V.singleton 0.25, V.singleton 0.5]) == 0.75)
+    , ("live mix never clips",    V.all ((< 1) . abs) (mixBar 0 [V.fromList [0.9, -0.9], V.fromList [0.9, -0.9]]))
+    , ("no live slots is silence", mixBar 0 [] == V.replicate barLength 0)
     ]
 
 main :: IO ()
